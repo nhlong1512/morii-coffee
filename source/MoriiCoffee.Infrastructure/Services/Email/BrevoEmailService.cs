@@ -6,25 +6,31 @@ using Microsoft.Extensions.Logging;
 using MoriiCoffee.Application.SeedWork.Abstractions;
 using MoriiCoffee.Domain.Aggregates.UserAggregate;
 using MoriiCoffee.Domain.Shared.Settings;
+using MoriiCoffee.Infrastructure.Resilience;
 using Task = System.Threading.Tasks.Task;
 
 namespace MoriiCoffee.Infrastructure.Services.Email;
 
 public class BrevoEmailService : IEmailService
 {
+    private const string ServiceName = "Brevo";
+
     private readonly EmailSettings _emailSettings;
     private readonly UserManager<User> _userManager;
     private readonly ILogger<BrevoEmailService> _logger;
+    private readonly IThirdPartyResilienceExecutor _resilience;
     private readonly TransactionalEmailsApi _apiInstance;
 
     public BrevoEmailService(
         EmailSettings emailSettings,
         UserManager<User> userManager,
-        ILogger<BrevoEmailService> logger)
+        ILogger<BrevoEmailService> logger,
+        IThirdPartyResilienceExecutor resilience)
     {
         _emailSettings = emailSettings ?? throw new ArgumentNullException(nameof(emailSettings));
         _userManager = userManager ?? throw new ArgumentNullException(nameof(userManager));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _resilience = resilience ?? throw new ArgumentNullException(nameof(resilience));
 
         // Configure Brevo SDK
         brevo_csharp.Client.Configuration.Default.ApiKey["api-key"] = _emailSettings.Brevo.ApiKey;
@@ -77,7 +83,10 @@ public class BrevoEmailService : IEmailService
                 HtmlContent = htmlContent
             };
 
-            var result = await _apiInstance.SendTransacEmailAsync(sendSmtpEmail);
+            var result = await _resilience.ExecuteAsync(
+                ServiceName,
+                _ => _apiInstance.SendTransacEmailAsync(sendSmtpEmail),
+                CancellationToken.None);
 
             _logger.LogInformation(
                 "[BrevoEmailService] Email '{Subject}' sent to {Email}. MessageId: {MessageId}",
