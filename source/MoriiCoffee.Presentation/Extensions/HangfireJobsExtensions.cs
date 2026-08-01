@@ -19,5 +19,10 @@ internal static class HangfireJobsExtensions
             "order-auto-complete",
             job => job.ExecuteAsync(CancellationToken.None),
             $"0 {orderSettings.AutoCompleteJobRunHour} * * *");
+
+        recurringJobs.AddOrUpdate<OutboxProcessorJob>(
+            "outbox-processor",
+            job => job.ExecuteAsync(CancellationToken.None),
+            "*/10 * * * * *");  // Every 10 seconds (6-field cron format with second-precision)
     }
 }

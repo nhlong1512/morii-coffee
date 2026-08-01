@@ -79,5 +79,8 @@ public interface IUnitOfWork : IDisposable
     /// <summary>Repository for GHN webhook audit/idempotency rows.</summary>
     IShipmentWebhookEventRepository ShipmentWebhookEvents { get; }
 
+    /// <summary>Repository for transactional outbox messages (domain event durability).</summary>
+    IOutboxMessageRepository OutboxMessages { get; }
+
     #endregion
 }
