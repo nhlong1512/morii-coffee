@@ -31,21 +31,24 @@ public class UpdateBannerCommandHandler : ICommandHandler<UpdateBannerCommand, B
         var banner = await _unitOfWork.Banners.GetByIdAsync(request.Id)
             ?? throw new NotFoundException("Banner", request.Id);
 
-        banner.Title = request.Title;
-        banner.Subtitle = request.Subtitle;
-        banner.Cta = request.Cta;
-        banner.CtaLink = request.CtaLink;
-        banner.DisplayOrder = request.DisplayOrder;
-        banner.StartDate = request.StartDate;
-        banner.EndDate = request.EndDate;
-        banner.IsActive = request.IsActive;
-
+        var imageUrl = banner.ImageUrl;
         if (request.Image != null)
         {
             var s3Key = S3KeyHelper.BuildS3Key(banner.Id, request.Image.FileName);
             var uploadResult = await _fileService.UploadAsync(request.Image, FileContainers.BANNERS, s3Key);
-            banner.ImageUrl = uploadResult.Blob.StorageKey;
+            imageUrl = uploadResult.Blob.StorageKey;
         }
+
+        banner.UpdateDetails(
+            request.Title,
+            request.Subtitle,
+            request.Cta,
+            request.CtaLink,
+            imageUrl,
+            request.DisplayOrder,
+            request.StartDate,
+            request.EndDate,
+            request.IsActive);
 
         await _unitOfWork.Banners.Update(banner);
         await _unitOfWork.CommitAsync();

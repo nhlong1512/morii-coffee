@@ -73,7 +73,7 @@ public class UploadProductImagesCommandHandler : ICommandHandler<UploadProductIm
 
             if (needsThumbnailUpdate)
             {
-                product.ThumbnailUrl = uploadedImages[0].Url;
+                product.SetThumbnailUrl(uploadedImages[0].Url);
                 await _unitOfWork.Products.Update(product);
             }
         });

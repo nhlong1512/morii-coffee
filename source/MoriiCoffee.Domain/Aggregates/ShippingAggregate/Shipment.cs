@@ -1,67 +1,72 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
-using MoriiCoffee.Domain.SeedWork.Entities;
+using MoriiCoffee.Domain.SeedWork.AggregateRoot;
 using MoriiCoffee.Domain.Shared.Enums.Shipping;
 
 namespace MoriiCoffee.Domain.Aggregates.ShippingAggregate;
 
+/// <summary>
+/// Represents a Shipment created for an Order with a shipping provider (e.g., GHN).
+/// Acts as the aggregate root for the Shipping bounded context.
+/// Manages the complete lifecycle of a shipment from creation through delivery.
+/// </summary>
 [Table("Shipments")]
-public class Shipment : EntityBase
+public class Shipment : AggregateRoot
 {
     [Key]
-    public Guid Id { get; private set; }
+    public Guid Id { get; set; }
 
     [Required]
-    public Guid OrderId { get; private set; }
+    public Guid OrderId { get; set; }
 
     [Required]
-    public EShippingProvider Provider { get; private set; }
+    public EShippingProvider Provider { get; set; }
 
     [Required]
     [MaxLength(50)]
-    public string ProviderEnvironment { get; private set; } = "sandbox";
+    public string ProviderEnvironment { get; set; } = "sandbox";
 
     [Required]
-    public EShipmentStatus Status { get; private set; }
+    public EShipmentStatus Status { get; set; }
 
     [Required]
     [MaxLength(200)]
-    public string StatusLabel { get; private set; } = null!;
+    public string StatusLabel { get; set; } = null!;
 
     [Required]
     [MaxLength(100)]
-    public string ClientOrderCode { get; private set; } = null!;
+    public string ClientOrderCode { get; set; } = null!;
 
     [MaxLength(100)]
-    public string? ProviderOrderCode { get; private set; }
+    public string? ProviderOrderCode { get; set; }
 
-    public int? ShopId { get; private set; }
+    public int? ShopId { get; set; }
 
-    public int? ServiceId { get; private set; }
+    public int? ServiceId { get; set; }
 
-    public int? ServiceTypeId { get; private set; }
+    public int? ServiceTypeId { get; set; }
 
-    public decimal CodAmount { get; private set; }
+    public decimal CodAmount { get; set; }
 
-    public decimal? FeeTotal { get; private set; }
+    public decimal? FeeTotal { get; set; }
 
-    public DateTime? ExpectedDeliveryAt { get; private set; }
+    public DateTime? ExpectedDeliveryAt { get; set; }
 
     [MaxLength(500)]
-    public string? TrackingUrl { get; private set; }
+    public string? TrackingUrl { get; set; }
 
     [MaxLength(100)]
-    public string? FailureReasonCode { get; private set; }
+    public string? FailureReasonCode { get; set; }
 
     [MaxLength(1000)]
-    public string? FailureReason { get; private set; }
+    public string? FailureReason { get; set; }
 
     [MaxLength(1000)]
-    public string? Note { get; private set; }
+    public string? Note { get; set; }
 
-    public string? LastRawDetailPayload { get; private set; }
+    public string? LastRawDetailPayload { get; set; }
 
-    public DateTime? LastSyncedAt { get; private set; }
+    public DateTime? LastSyncedAt { get; set; }
 
     private Shipment()
     {

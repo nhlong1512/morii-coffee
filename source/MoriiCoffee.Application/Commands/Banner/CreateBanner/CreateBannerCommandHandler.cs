@@ -37,19 +37,16 @@ public class CreateBannerCommandHandler : ICommandHandler<CreateBannerCommand, B
             imageUrl = uploadResult.Blob.StorageKey;
         }
 
-        var banner = new Domain.Aggregates.BannerAggregate.Banner
-        {
-            Id = bannerId,
-            Title = request.Title,
-            Subtitle = request.Subtitle,
-            Cta = request.Cta,
-            CtaLink = request.CtaLink,
-            DisplayOrder = request.DisplayOrder,
-            StartDate = request.StartDate,
-            EndDate = request.EndDate,
-            IsActive = request.IsActive,
-            ImageUrl = imageUrl
-        };
+        var banner = Domain.Aggregates.BannerAggregate.Banner.Create(
+            request.Title,
+            request.Subtitle,
+            request.Cta,
+            request.CtaLink,
+            imageUrl,
+            request.DisplayOrder,
+            request.StartDate,
+            request.EndDate,
+            request.IsActive);
 
         await _unitOfWork.Banners.CreateAsync(banner);
         await _unitOfWork.CommitAsync();

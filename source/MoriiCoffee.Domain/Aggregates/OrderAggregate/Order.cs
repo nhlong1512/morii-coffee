@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.Json.Serialization;
 using MoriiCoffee.Domain.Aggregates.OrderAggregate.Entities;
+using MoriiCoffee.Domain.Aggregates.OrderAggregate.Events;
 using MoriiCoffee.Domain.Aggregates.OrderAggregate.ValueObjects;
 using MoriiCoffee.Domain.SeedWork.AggregateRoot;
 using MoriiCoffee.Domain.Shared.Enums.Order;
@@ -171,6 +172,9 @@ public class Order : AggregateRoot
         };
 
         order._items.AddRange(orderItems.Select(item => item.AssignToOrder(order.Id)));
+
+        order.RaiseDomainEvent(new OrderPlacedDomainEvent(order.Id, order.UserId, order.OrderNumber, order.Total));
+
         return order;
     }
 
@@ -225,7 +229,6 @@ public class Order : AggregateRoot
         PaymentStatus = EPaymentStatus.Paid;
         StripePaymentIntentId = stripePaymentIntentId.Trim();
         StripeChargeId = stripeChargeId.Trim();
-
     }
 
     /// <summary>
@@ -262,7 +265,8 @@ public class Order : AggregateRoot
             throw new InvalidOperationException(
                 "Cumulative refunded amount cannot exceed the order total.");
 
-        PaymentStatus = cumulativeRefundedAmount == Total
+        bool isFullyRefunded = cumulativeRefundedAmount == Total;
+        PaymentStatus = isFullyRefunded
             ? EPaymentStatus.Refunded
             : EPaymentStatus.PartiallyRefunded;
     }

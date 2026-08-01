@@ -70,18 +70,15 @@ public class CreateProductCommandHandler : ICommandHandler<CreateProductCommand,
             thumbnailImage = ProductImageFactory.CreateImage(productId, thumbnailUrl!, s3Key, displayOrder: 1);
         }
 
-        var product = new ProductEntity
-        {
-            Id = productId,
-            Name = request.Name,
-            Slug = slug,
-            Description = request.Description,
-            BasePrice = request.BasePrice,
-            ThumbnailUrl = thumbnailUrl,
-            Status = EProductStatus.Active,
-            IsFeatured = request.IsFeatured,
-            DisplayOrder = request.DisplayOrder
-        };
+        var product = ProductEntity.Create(
+            request.Name,
+            slug,
+            request.Description,
+            request.BasePrice,
+            thumbnailUrl,
+            null,
+            request.IsFeatured,
+            request.DisplayOrder);
 
         // Add product categories
         foreach (var category in categories)

@@ -30,7 +30,6 @@ public class PlaceOrderCommandHandler : ICommandHandler<PlaceOrderCommand, Order
     private readonly string? _cdnBaseUrl;
     private readonly ShippingPackageMetricsService _packageMetricsService;
     private readonly ShippingQuoteValidationService _quoteValidationService;
-    private readonly ShipmentLifecycleService? _shipmentLifecycleService;
 
     /// <summary>Initialises the handler with its required dependencies.</summary>
     public PlaceOrderCommandHandler(
@@ -38,7 +37,6 @@ public class PlaceOrderCommandHandler : ICommandHandler<PlaceOrderCommand, Order
         ICartService cartService,
         IOrderIdGenerator orderIdGenerator,
         AwsS3Settings s3Settings,
-        ShipmentLifecycleService? shipmentLifecycleService = null,
         ShippingPackageMetricsService? packageMetricsService = null,
         ShippingQuoteValidationService? quoteValidationService = null)
     {
@@ -46,7 +44,6 @@ public class PlaceOrderCommandHandler : ICommandHandler<PlaceOrderCommand, Order
         _cartService = cartService;
         _orderIdGenerator = orderIdGenerator;
         _cdnBaseUrl = s3Settings.CdnBaseUrl;
-        _shipmentLifecycleService = shipmentLifecycleService;
         _packageMetricsService = packageMetricsService ?? new ShippingPackageMetricsService();
         _quoteValidationService = quoteValidationService
             ?? new ShippingQuoteValidationService(new ShippingQuoteFingerprintService());
@@ -166,15 +163,10 @@ public class PlaceOrderCommandHandler : ICommandHandler<PlaceOrderCommand, Order
             }
         });
 
+        // Shipment creation and cart clearing are now handled asynchronously by OrderPlacedDomainEventHandler
+        // triggered from the domain event after this transaction commits. This decouples side effects from
+        // the main order-placement flow.
         ShipmentSummaryDto? shipmentSummary = null;
-        if (command.DeliveryMethod == EDeliveryMethod.GHN_DELIVERY && _shipmentLifecycleService is not null)
-        {
-            var shipment = await _shipmentLifecycleService.TryCreateForOrderAsync(order, cancellationToken);
-            shipmentSummary = shipment is null ? null : ShipmentLifecycleService.ToSummaryDto(shipment);
-        }
-
-        // 6. Clear cart after successful transaction
-        await _cartService.ClearCartAsync(command.UserId);
 
         var result = await MapToDtoAsync(order, cart.Items, cancellationToken);
         result.Shipment = shipmentSummary;

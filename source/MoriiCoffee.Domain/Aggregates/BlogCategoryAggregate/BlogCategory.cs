@@ -39,10 +39,13 @@ public class BlogCategory : AggregateRoot
     /// <summary>Post assignments that reference this category.</summary>
     public ICollection<BlogPostCategory> BlogPostCategories { get; set; } = new List<BlogPostCategory>();
 
+    /// <summary>Private parameterless constructor for EF Core deserialization.</summary>
+    private BlogCategory() { }
+
     /// <summary>Creates a new blog category with normalized slug and safe defaults.</summary>
     public static BlogCategory Create(string name, string slug, string? description, int displayOrder, bool isActive)
     {
-        return new BlogCategory
+        var category = new BlogCategory
         {
             Id = Guid.NewGuid(),
             Name = name.Trim(),
@@ -51,6 +54,8 @@ public class BlogCategory : AggregateRoot
             DisplayOrder = displayOrder,
             IsActive = isActive
         };
+
+        return category;
     }
 
     /// <summary>Updates editable category fields.</summary>
