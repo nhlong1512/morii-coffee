@@ -28,7 +28,12 @@ public static class HangfireConfiguration
                 InvisibilityTimeout = TimeSpan.FromMinutes(5)
             }));
 
-        services.AddHangfireServer();
+        services.AddHangfireServer(options =>
+        {
+            // Tighten schedule polling to ~5s for more accurate recurring job cadence
+            // (10-second outbox processor job would otherwise have 15-20s latency)
+            options.SchedulePollingInterval = TimeSpan.FromSeconds(5);
+        });
 
         return services;
     }
