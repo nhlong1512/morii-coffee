@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using MoriiCoffee.Application.SeedWork.Abstractions;
 using MoriiCoffee.Domain.Shared.Enums.Order;
 using MoriiCoffee.Domain.Shared.Settings;
+using MoriiCoffee.Infrastructure.Resilience;
 using Stripe;
 using Stripe.Checkout;
 using System.Linq;
@@ -26,9 +27,12 @@ namespace MoriiCoffee.Infrastructure.Services.Payment;
 /// </remarks>
 public class StripePaymentGateway : IPaymentGateway
 {
+    private const string ServiceName = "Stripe";
+
     public EPaymentProvider Provider => EPaymentProvider.Stripe;
     private readonly StripeSettings _settings;
     private readonly ILogger<StripePaymentGateway> _logger;
+    private readonly IThirdPartyResilienceExecutor _resilience;
     private readonly StripeClient _client;
     private readonly SessionService _sessionService;
     private readonly PaymentIntentService _paymentIntentService;
@@ -39,10 +43,11 @@ public class StripePaymentGateway : IPaymentGateway
     /// Constructs the gateway. Built around a per-instance <see cref="StripeClient"/> so future
     /// HTTP-handler instrumentation (retries, tracing, etc.) can be added without static state.
     /// </summary>
-    public StripePaymentGateway(StripeSettings settings, ILogger<StripePaymentGateway> logger)
+    public StripePaymentGateway(StripeSettings settings, ILogger<StripePaymentGateway> logger, IThirdPartyResilienceExecutor resilience)
     {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _resilience = resilience ?? throw new ArgumentNullException(nameof(resilience));
 
         if (string.IsNullOrWhiteSpace(_settings.SecretKey))
             throw new InvalidOperationException(
@@ -106,7 +111,10 @@ public class StripePaymentGateway : IPaymentGateway
             "Creating Stripe Checkout Session {ClientReferenceId} amount {Amount} {Currency}",
             request.ClientReferenceId, request.TotalAmount, request.Currency);
 
-        var session = await _sessionService.CreateAsync(options, cancellationToken: cancellationToken);
+        var session = await _resilience.ExecuteAsync(
+            ServiceName,
+            ct => _sessionService.CreateAsync(options, cancellationToken: ct),
+            cancellationToken);
 
         return new CheckoutSessionResult
         {
@@ -123,10 +131,13 @@ public class StripePaymentGateway : IPaymentGateway
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
 
-        var session = await _sessionService.GetAsync(
-            sessionId,
-            new SessionGetOptions(),
-            cancellationToken: cancellationToken);
+        var session = await _resilience.ExecuteAsync(
+            ServiceName,
+            ct => _sessionService.GetAsync(
+                sessionId,
+                new SessionGetOptions(),
+                cancellationToken: ct),
+            cancellationToken);
 
         string? paymentIntentId = session.PaymentIntentId;
         string? chargeId = null;
@@ -134,13 +145,16 @@ public class StripePaymentGateway : IPaymentGateway
 
         if (!string.IsNullOrWhiteSpace(paymentIntentId))
         {
-            var paymentIntent = await _paymentIntentService.GetAsync(
-                paymentIntentId,
-                new PaymentIntentGetOptions
-                {
-                    Expand = ["latest_charge"]
-                },
-                cancellationToken: cancellationToken);
+            var paymentIntent = await _resilience.ExecuteAsync(
+                ServiceName,
+                ct => _paymentIntentService.GetAsync(
+                    paymentIntentId,
+                    new PaymentIntentGetOptions
+                    {
+                        Expand = ["latest_charge"]
+                    },
+                    cancellationToken: ct),
+                cancellationToken);
 
             chargeId = paymentIntent.LatestChargeId;
             failureReason = paymentIntent.LastPaymentError?.Message;
@@ -226,7 +240,10 @@ public class StripePaymentGateway : IPaymentGateway
         Refund refund;
         try
         {
-            refund = await _refundService.CreateAsync(options, cancellationToken: cancellationToken);
+            refund = await _resilience.ExecuteAsync(
+                ServiceName,
+                ct => _refundService.CreateAsync(options, cancellationToken: ct),
+                cancellationToken);
         }
         catch (StripeException ex) when (string.Equals(
             ex.StripeError?.Code,
@@ -252,13 +269,16 @@ public class StripePaymentGateway : IPaymentGateway
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(paymentIntentId);
 
-        var paymentIntent = await _paymentIntentService.GetAsync(
-            paymentIntentId,
-            new PaymentIntentGetOptions
-            {
-                Expand = ["latest_charge"]
-            },
-            cancellationToken: cancellationToken);
+        var paymentIntent = await _resilience.ExecuteAsync(
+            ServiceName,
+            ct => _paymentIntentService.GetAsync(
+                paymentIntentId,
+                new PaymentIntentGetOptions
+                {
+                    Expand = ["latest_charge"]
+                },
+                cancellationToken: ct),
+            cancellationToken);
 
         var chargeId = paymentIntent.LatestChargeId;
         if (string.IsNullOrWhiteSpace(chargeId))
@@ -272,13 +292,16 @@ public class StripePaymentGateway : IPaymentGateway
             };
         }
 
-        var charge = await _chargeService.GetAsync(
-            chargeId,
-            new ChargeGetOptions
-            {
-                Expand = ["refunds"]
-            },
-            cancellationToken: cancellationToken);
+        var charge = await _resilience.ExecuteAsync(
+            ServiceName,
+            ct => _chargeService.GetAsync(
+                chargeId,
+                new ChargeGetOptions
+                {
+                    Expand = ["refunds"]
+                },
+                cancellationToken: ct),
+            cancellationToken);
 
         var refunds = charge.Refunds?.Data?
             .Select(refund => new ProviderRefundStatusResult

@@ -103,6 +103,7 @@ public static class DependencyInjection
         services.AddScoped<ShipmentLifecycleService>();
         services.AddScoped<ComparisonPeriodResolver>();
         services.AddScoped<ReportQueryNormalizer>();
+        services.AddSingleton<IThirdPartyResilienceExecutor, ThirdPartyResilienceExecutor>();
         return services;
     }
 }
