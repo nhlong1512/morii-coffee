@@ -12,6 +12,22 @@ namespace MoriiCoffee.Infrastructure.Persistence.SeedWork.Repository;
 /// <summary>
 /// Decorates a repository with Redis-backed caching for entity-by-id lookups and cache invalidation on writes.
 /// </summary>
+/// <remarks>
+/// ⚠️ WARNING: This class caches Entity objects directly to Redis. Only use for entities WITHOUT circular references.
+///
+/// ✅ SAFE entities (scalar properties only):
+///    - Category (Name, Description)
+///    - Banner (Title, Url)
+///
+/// ❌ UNSAFE entities (have navigation properties):
+///    - Product (has Category reference)
+///    - Order (has User, OrderItems references)
+///
+/// For entities with relationships, either:
+/// 1. Create a DTO version without navigation properties and cache that instead
+/// 2. Only cache scalar projections, not full entities
+/// 3. Avoid caching altogether and use database indexes for performance
+/// </remarks>
 public class CachedRepositoryBase<T> : ICachedRepositoryBase<T> where T : EntityBase
 {
     private static readonly PropertyInfo? IdProperty = typeof(T).GetProperty("Id");
@@ -105,18 +121,22 @@ public class CachedRepositoryBase<T> : ICachedRepositoryBase<T> where T : Entity
     public async Task<T?> GetByIdAsync(Guid id)
     {
         string cacheKey = GetEntityCacheKey(id);
+
+        // Try cache first; if deserialization fails, fall through to DB
         T? cachedEntity = await _cacheService.GetDataAsync<T>(cacheKey);
         if (cachedEntity is not null)
         {
             return cachedEntity;
         }
 
+        // Cache miss or invalid; fetch from DB
         T? entity = await _decorated.GetByIdAsync(id);
         if (entity is null)
         {
             return null;
         }
 
+        // Attempt to cache; if serialization fails, return entity anyway (cache is optional)
         await _cacheService.SetDataAsync(cacheKey, entity, CacheTtlConstants.Default);
 
         return entity;

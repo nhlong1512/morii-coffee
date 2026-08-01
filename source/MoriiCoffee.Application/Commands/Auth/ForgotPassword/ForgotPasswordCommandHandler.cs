@@ -1,6 +1,7 @@
+using Hangfire;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
-using MoriiCoffee.Application.SeedWork.Abstractions;
+using MoriiCoffee.Application.BackgroundJobs;
 using MoriiCoffee.Domain.SeedWork.Command;
 using MoriiCoffee.Domain.Shared.Settings;
 using System.Text;
@@ -8,20 +9,24 @@ using UserEntity = MoriiCoffee.Domain.Aggregates.UserAggregate.User;
 
 namespace MoriiCoffee.Application.Commands.Auth.ForgotPassword;
 
-/// <summary>Sends a password reset email if the account exists. Always returns true to avoid email enumeration.</summary>
+/// <summary>
+/// Enqueues a background job to send a password reset email if the account exists.
+/// Always returns true to avoid email enumeration. Uses Hangfire for durable retry
+/// so password reset emails are never lost on transient Brevo failures.
+/// </summary>
 public class ForgotPasswordCommandHandler : ICommandHandler<ForgotPasswordCommand, bool>
 {
     private readonly UserManager<UserEntity> _userManager;
-    private readonly IEmailService _emailService;
+    private readonly IBackgroundJobClient _backgroundJobClient;
     private readonly EmailSettings _emailSettings;
 
     public ForgotPasswordCommandHandler(
         UserManager<UserEntity> userManager,
-        IEmailService emailService,
+        IBackgroundJobClient backgroundJobClient,
         EmailSettings emailSettings)
     {
         _userManager = userManager;
-        _emailService = emailService;
+        _backgroundJobClient = backgroundJobClient;
         _emailSettings = emailSettings;
     }
 
@@ -38,7 +43,8 @@ public class ForgotPasswordCommandHandler : ICommandHandler<ForgotPasswordComman
 
         var resetUrl = $"{_emailSettings.ResetPasswordBaseUrl}?token={tokenEncoded}&email={emailEncoded}";
 
-        _ = _emailService.SendPasswordResetEmailAsync(user.Email!, resetUrl);
+        _backgroundJobClient.Enqueue<SendPasswordResetEmailJob>(
+            j => j.ExecuteAsync(user.Email!, resetUrl));
 
         return true;
     }

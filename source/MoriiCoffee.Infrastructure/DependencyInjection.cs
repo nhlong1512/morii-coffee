@@ -82,7 +82,7 @@ public static class DependencyInjection
         services.AddTransient<IDateTimeProvider, DateTimeProvider>();
         services.AddSingleton<ISerializeService, JsonSerializeService>();
         services.AddSingleton<IRsaDecryptionService, RsaDecryptionService>();
-        services.AddScoped<ICacheService, CacheService>();
+        services.AddSingleton<ICacheService, CacheService>();
         services.AddScoped<ITokenService, TokenService>();
         services.AddScoped<IEmailService, BrevoEmailService>();
         services.AddScoped<IFileService, AwsS3FileService>();
