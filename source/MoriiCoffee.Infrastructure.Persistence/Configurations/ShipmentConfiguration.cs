@@ -23,5 +23,13 @@ public class ShipmentConfiguration : IEntityTypeConfiguration<Shipment>
         builder.HasIndex(x => x.ProviderOrderCode);
 
         builder.HasIndex(x => x.Status);
+
+        // Postgres xmin system column as optimistic concurrency token.
+        // xmin is a Postgres system column that is automatically managed and exists on every row.
+        builder.Property<uint>("xmin")
+            .HasColumnName("xmin")
+            .HasColumnType("xid")
+            .ValueGeneratedOnAddOrUpdate()
+            .IsRowVersion();
     }
 }

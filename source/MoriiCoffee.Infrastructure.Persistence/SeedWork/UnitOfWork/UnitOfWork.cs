@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using MoriiCoffee.Application.SeedWork.Exceptions;
 using MoriiCoffee.Domain.Repositories;
 using MoriiCoffee.Domain.SeedWork.Persistence;
 using MoriiCoffee.Infrastructure.Persistence.Data;
@@ -94,8 +95,23 @@ public class UnitOfWork : IUnitOfWork
     public IOutboxMessageRepository OutboxMessages =>
         _outboxMessages ??= new OutboxMessageRepository(_context);
 
-    public async Task<int> CommitAsync() =>
-        await _context.SaveChangesAsync();
+    /// <summary>
+    /// Persists all pending changes to the database.
+    /// Throws <see cref="ConflictException"/> (409) if a concurrency conflict is detected (another
+    /// request modified the row after this request fetched it).
+    /// </summary>
+    public async Task<int> CommitAsync()
+    {
+        try
+        {
+            return await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ConflictException(
+                "This record was modified by another request. Please refresh and try again.");
+        }
+    }
 
     public async Task BeginTransactionAsync() =>
         await _context.Database.BeginTransactionAsync();
@@ -109,6 +125,10 @@ public class UnitOfWork : IUnitOfWork
     public async Task RollbackTransactionAsync() =>
         await _context.Database.RollbackTransactionAsync();
 
+    /// <summary>
+    /// Executes an operation within a database transaction with automatic rollback on error.
+    /// Throws <see cref="ConflictException"/> (409) if a concurrency conflict is detected.
+    /// </summary>
     public async Task ExecuteInTransactionAsync(Func<Task> operation)
     {
         var strategy = _context.Database.CreateExecutionStrategy();
@@ -120,6 +140,12 @@ public class UnitOfWork : IUnitOfWork
                 await operation();
                 await _context.SaveChangesAsync();
                 await transaction.CommitAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                await transaction.RollbackAsync();
+                throw new ConflictException(
+                    "This record was modified by another request. Please refresh and try again.");
             }
             catch
             {
