@@ -5,6 +5,7 @@ using MoriiCoffee.Application.SeedWork.Abstractions;
 using MoriiCoffee.Infrastructure.Clock;
 using MoriiCoffee.Infrastructure.Configurations;
 using MoriiCoffee.Infrastructure.Persistence;
+using MoriiCoffee.Infrastructure.Resilience;
 using MoriiCoffee.Infrastructure.Services;
 using MoriiCoffee.Infrastructure.Services.Cart;
 using MoriiCoffee.Infrastructure.Services.Email;
@@ -70,7 +71,8 @@ public static class DependencyInjection
                     ? HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
                     : null
             };
-        });
+        })
+        .AddThirdPartyResilience("GHN");
 
         return services;
     }
