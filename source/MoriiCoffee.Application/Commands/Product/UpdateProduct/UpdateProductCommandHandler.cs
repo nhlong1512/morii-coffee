@@ -55,6 +55,8 @@ public class UpdateProductCommandHandler : ICommandHandler<UpdateProductCommand,
             throw new BadRequestException($"The slug '{slug}' is already in use by another product.");
 
         // Replace thumbnail: delete old from MinIO, upload new
+        string? thumbnailUrl = product.ThumbnailUrl;
+        string? thumbnailFileName = product.ThumbnailFileName;
         if (request.Thumbnail != null)
         {
             if (!string.IsNullOrEmpty(product.ThumbnailFileName))
@@ -62,18 +64,20 @@ public class UpdateProductCommandHandler : ICommandHandler<UpdateProductCommand,
 
             var s3Key = S3KeyHelper.BuildS3Key(product.Id, request.Thumbnail.FileName);
             var uploadResult = await _fileService.UploadAsync(request.Thumbnail, FileContainers.PRODUCTS, s3Key);
-            product.ThumbnailUrl = uploadResult.Blob.StorageKey;
-            product.ThumbnailFileName = uploadResult.Blob.Name;
+            thumbnailUrl = uploadResult.Blob.StorageKey;
+            thumbnailFileName = uploadResult.Blob.Name;
         }
 
-        // Update scalar fields
-        product.Name = request.Name;
-        product.Slug = slug;
-        product.Description = request.Description;
-        product.BasePrice = request.BasePrice;
-        product.Status = request.Status;
-        product.IsFeatured = request.IsFeatured;
-        product.DisplayOrder = request.DisplayOrder;
+        // Update domain aggregate via encapsulated method
+        product.UpdateDetails(
+            request.Name,
+            slug,
+            request.Description,
+            request.BasePrice,
+            thumbnailUrl,
+            thumbnailFileName,
+            request.IsFeatured,
+            request.DisplayOrder);
 
         // Replace category relationships
         product.ProductCategories.Clear();

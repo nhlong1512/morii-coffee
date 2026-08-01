@@ -6,6 +6,7 @@ using MoriiCoffee.Application.SeedWork.Abstractions;
 using MoriiCoffee.Application.SeedWork.DTOs.Auth;
 using MoriiCoffee.Application.SeedWork.DTOs.User;
 using MoriiCoffee.Application.SeedWork.Exceptions;
+using MoriiCoffee.Domain.Aggregates.UserAggregate.Events;
 using MoriiCoffee.Domain.Shared.Constants;
 using MoriiCoffee.Domain.Shared.Enums.User;
 using UserEntity = MoriiCoffee.Domain.Aggregates.UserAggregate.User;
@@ -24,20 +25,17 @@ public class ExternalLoginCallbackCommandHandler
     private readonly SignInManager<UserEntity> _signInManager;
     private readonly UserManager<UserEntity> _userManager;
     private readonly ITokenService _tokenService;
-    private readonly IEmailService _emailService;
     private readonly IMapper _mapper;
 
     public ExternalLoginCallbackCommandHandler(
         SignInManager<UserEntity> signInManager,
         UserManager<UserEntity> userManager,
         ITokenService tokenService,
-        IEmailService emailService,
         IMapper mapper)
     {
         _signInManager = signInManager;
         _userManager = userManager;
         _tokenService = tokenService;
-        _emailService = emailService;
         _mapper = mapper;
     }
 
@@ -115,8 +113,8 @@ public class ExternalLoginCallbackCommandHandler
 
             _ = await _userManager.AddToRoleAsync(user, nameof(ERole.CUSTOMER));
 
-            // Send welcome email (fire and forget)
-            _ = _emailService.SendWelcomeEmailAsync(user.Email!, user.UserName!);
+            // Raise domain event for welcome email (will be handled by UserRegisteredDomainEventHandler)
+            user.RaiseDomainEvent(new UserRegisteredDomainEvent(user.Id, user.Email!, user.UserName!));
         }
         else
         {

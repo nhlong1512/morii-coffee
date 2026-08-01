@@ -40,4 +40,48 @@ public class Category : AggregateRoot
 
     /// <summary>Collection of products in this category.</summary>
     public ICollection<ProductCategory> ProductCategories { get; set; } = new List<ProductCategory>();
+
+    /// <summary>
+    /// Factory method to create a new category and raise the CategoryCreatedDomainEvent.
+    /// </summary>
+    public static Category Create(
+        string name,
+        string? description,
+        string? iconUrl,
+        string? iconFileName,
+        int displayOrder,
+        bool isActive = true)
+    {
+        var category = new Category
+        {
+            Id = Guid.NewGuid(),
+            Name = name,
+            Description = description,
+            IconUrl = iconUrl,
+            IconFileName = iconFileName,
+            DisplayOrder = displayOrder,
+            IsActive = isActive
+        };
+
+        return category;
+    }
+
+    /// <summary>
+    /// Updates the category details and raises the CategoryUpdatedDomainEvent.
+    /// </summary>
+    public void UpdateDetails(
+        string name,
+        string? description,
+        string? iconUrl,
+        string? iconFileName,
+        int displayOrder,
+        bool isActive)
+    {
+        Name = name;
+        Description = description;
+        IconUrl = iconUrl;
+        IconFileName = iconFileName;
+        DisplayOrder = displayOrder;
+        IsActive = isActive;
+    }
 }

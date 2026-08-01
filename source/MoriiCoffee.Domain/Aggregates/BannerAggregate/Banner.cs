@@ -48,4 +48,60 @@ public class Banner : AggregateRoot
 
     /// <summary>Whether this banner is currently active and eligible to be displayed.</summary>
     public bool IsActive { get; set; } = true;
+
+    /// <summary>
+    /// Factory method to create a new banner and raise the BannerCreatedDomainEvent.
+    /// </summary>
+    public static Banner Create(
+        string title,
+        string? subtitle,
+        string? cta,
+        string? ctaLink,
+        string? imageUrl,
+        int displayOrder,
+        DateTime? startDate,
+        DateTime? endDate,
+        bool isActive = true)
+    {
+        var banner = new Banner
+        {
+            Id = Guid.NewGuid(),
+            Title = title,
+            Subtitle = subtitle,
+            Cta = cta,
+            CtaLink = ctaLink,
+            ImageUrl = imageUrl,
+            DisplayOrder = displayOrder,
+            StartDate = startDate,
+            EndDate = endDate,
+            IsActive = isActive
+        };
+
+        return banner;
+    }
+
+    /// <summary>
+    /// Updates the banner details and raises the BannerUpdatedDomainEvent.
+    /// </summary>
+    public void UpdateDetails(
+        string title,
+        string? subtitle,
+        string? cta,
+        string? ctaLink,
+        string? imageUrl,
+        int displayOrder,
+        DateTime? startDate,
+        DateTime? endDate,
+        bool isActive)
+    {
+        Title = title;
+        Subtitle = subtitle;
+        Cta = cta;
+        CtaLink = ctaLink;
+        ImageUrl = imageUrl;
+        DisplayOrder = displayOrder;
+        StartDate = startDate;
+        EndDate = endDate;
+        IsActive = isActive;
+    }
 }

@@ -4,6 +4,7 @@ using MoriiCoffee.Application.SeedWork.Abstractions;
 using MoriiCoffee.Application.SeedWork.DTOs.Auth;
 using MoriiCoffee.Application.SeedWork.DTOs.User;
 using MoriiCoffee.Application.SeedWork.Exceptions;
+using MoriiCoffee.Domain.Aggregates.UserAggregate.Events;
 using MoriiCoffee.Domain.SeedWork.Command;
 using MoriiCoffee.Domain.Shared.Constants;
 using MoriiCoffee.Domain.Shared.Enums.User;
@@ -16,20 +17,17 @@ public class SignUpCommandHandler : ICommandHandler<SignUpCommand, AuthResponseD
 {
     private readonly UserManager<UserEntity> _userManager;
     private readonly ITokenService _tokenService;
-    private readonly IEmailService _emailService;
     private readonly IMapper _mapper;
     private readonly IRsaDecryptionService _rsaDecryption;
 
     public SignUpCommandHandler(
         UserManager<UserEntity> userManager,
         ITokenService tokenService,
-        IEmailService emailService,
         IMapper mapper,
         IRsaDecryptionService rsaDecryption)
     {
         _userManager = userManager;
         _tokenService = tokenService;
-        _emailService = emailService;
         _mapper = mapper;
         _rsaDecryption = rsaDecryption;
     }
@@ -65,7 +63,7 @@ public class SignUpCommandHandler : ICommandHandler<SignUpCommand, AuthResponseD
         var refreshToken = Guid.NewGuid().ToString("N");
         await _userManager.SetAuthenticationTokenAsync(user, TokenProviders.DEFAULT, TokenTypes.REFRESH, refreshToken);
 
-        _ = _emailService.SendWelcomeEmailAsync(user.Email!, user.UserName!);
+        user.RaiseDomainEvent(new UserRegisteredDomainEvent(user.Id, user.Email!, user.UserName!));
 
         var userDto = _mapper.Map<UserDto>(user);
         userDto.Roles = [nameof(ERole.CUSTOMER)];

@@ -13,10 +13,12 @@ public static class ApplicationDbContextConfiguration
         IConfiguration configuration)
     {
         services.AddSingleton<DateTrackingInterceptor>();
+        services.AddScoped<DomainEventDispatchInterceptor>();
 
         services.AddDbContext<ApplicationDbContext>((serviceProvider, options) =>
         {
-            var interceptor = serviceProvider.GetRequiredService<DateTrackingInterceptor>();
+            var dateTrackingInterceptor = serviceProvider.GetRequiredService<DateTrackingInterceptor>();
+            var domainEventInterceptor = serviceProvider.GetRequiredService<DomainEventDispatchInterceptor>();
 
             options.UseNpgsql(
                 configuration.GetConnectionString("DefaultConnectionString"),
@@ -29,7 +31,7 @@ public static class ApplicationDbContextConfiguration
                         TimeSpan.FromSeconds(10),
                         null);
                 })
-                .AddInterceptors(interceptor);
+                .AddInterceptors(dateTrackingInterceptor, domainEventInterceptor);
         });
 
         return services;

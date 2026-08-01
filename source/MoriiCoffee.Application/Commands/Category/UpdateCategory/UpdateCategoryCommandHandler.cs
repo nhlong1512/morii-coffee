@@ -39,20 +39,25 @@ public class UpdateCategoryCommandHandler : ICommandHandler<UpdateCategoryComman
         }
 
         // Replace icon: delete old from MinIO, upload new
+        string? iconUrl = category.IconUrl;
+        string? iconFileName = category.IconFileName;
         if (request.Icon != null)
         {
             if (!string.IsNullOrEmpty(category.IconFileName))
                 await _fileService.DeleteAsync(FileContainers.CATEGORIES, category.IconFileName);
 
             var uploadResult = await _fileService.UploadAsync(request.Icon, FileContainers.CATEGORIES);
-            category.IconUrl = uploadResult.Blob.StorageKey;
-            category.IconFileName = uploadResult.Blob.Name;
+            iconUrl = uploadResult.Blob.StorageKey;
+            iconFileName = uploadResult.Blob.Name;
         }
 
-        category.Name = request.Name;
-        category.Description = request.Description;
-        category.DisplayOrder = request.DisplayOrder;
-        category.IsActive = request.IsActive;
+        category.UpdateDetails(
+            request.Name,
+            request.Description,
+            iconUrl,
+            iconFileName,
+            request.DisplayOrder,
+            request.IsActive);
 
         await _unitOfWork.Categories.Update(category);
         await _unitOfWork.CommitAsync();

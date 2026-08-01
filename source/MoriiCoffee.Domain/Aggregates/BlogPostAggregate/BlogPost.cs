@@ -70,6 +70,9 @@ public class BlogPost : AggregateRoot
     /// <summary>Category assignments for this post.</summary>
     public ICollection<BlogPostCategory> BlogPostCategories { get; set; } = new List<BlogPostCategory>();
 
+    /// <summary>Private parameterless constructor for EF Core deserialization.</summary>
+    private BlogPost() { }
+
     /// <summary>Creates a new blog post using normalized inputs.</summary>
     public static BlogPost Create(
         string title,
@@ -143,7 +146,9 @@ public class BlogPost : AggregateRoot
     {
         Status = status;
         if (status == EBlogPostStatus.Published && PublishedAt is null)
+        {
             PublishedAt = DateTime.UtcNow;
+        }
     }
 
     /// <summary>Replaces category assignments with the provided category ids.</summary>

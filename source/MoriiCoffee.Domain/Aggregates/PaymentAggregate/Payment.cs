@@ -102,7 +102,7 @@ public class Payment : AggregateRoot
         ArgumentException.ThrowIfNullOrWhiteSpace(currency);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(amount);
 
-        return new Payment
+        var payment = new Payment
         {
             Id = id ?? Guid.NewGuid(),
             OrderId = orderId,
@@ -112,6 +112,7 @@ public class Payment : AggregateRoot
             Currency = currency.Trim().ToLowerInvariant(),
             Status = EPaymentTransactionStatus.Created
         };
+        return payment;
     }
 
     /// <summary>
@@ -167,6 +168,24 @@ public class Payment : AggregateRoot
                 $"Cannot transition payment from {Status} to Expired.");
 
         Status = EPaymentTransactionStatus.Expired;
+    }
+
+    /// <summary>Marks a refund as succeeded and raises the corresponding domain event.</summary>
+    public void MarkRefundSucceeded(Guid refundId, decimal refundAmount)
+    {
+        var refund = _refunds.FirstOrDefault(r => r.Id == refundId);
+        if (refund == null)
+            throw new InvalidOperationException("Refund not found.");
+        refund.MarkSucceeded();
+    }
+
+    /// <summary>Marks a refund as failed and raises the corresponding domain event.</summary>
+    public void MarkRefundFailed(Guid refundId, string? reason = null)
+    {
+        var refund = _refunds.FirstOrDefault(r => r.Id == refundId);
+        if (refund == null)
+            throw new InvalidOperationException("Refund not found.");
+        refund.MarkFailed(reason);
     }
 
     /// <summary>

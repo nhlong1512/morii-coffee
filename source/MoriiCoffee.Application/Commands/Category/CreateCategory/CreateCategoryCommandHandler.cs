@@ -44,16 +44,12 @@ public class CreateCategoryCommandHandler : ICommandHandler<CreateCategoryComman
             iconFileName = uploadResult.Blob.Name;
         }
 
-        var category = new Domain.Aggregates.CategoryAggregate.Category
-        {
-            Id = Guid.NewGuid(),
-            Name = request.Name,
-            Description = request.Description,
-            IconUrl = iconUrl,
-            IconFileName = iconFileName,
-            DisplayOrder = request.DisplayOrder,
-            IsActive = true
-        };
+        var category = Domain.Aggregates.CategoryAggregate.Category.Create(
+            request.Name,
+            request.Description,
+            iconUrl,
+            iconFileName,
+            request.DisplayOrder);
 
         await _unitOfWork.Categories.CreateAsync(category);
         await _unitOfWork.CommitAsync();

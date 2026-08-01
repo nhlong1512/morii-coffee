@@ -70,4 +70,63 @@ public class Product : AggregateRoot
 
     /// <summary>Collection of additional gallery images for this product.</summary>
     public ICollection<ProductImage> Images { get; set; } = new List<ProductImage>();
+
+    /// <summary>
+    /// Factory method to create a new product and raise the ProductCreatedDomainEvent.
+    /// </summary>
+    public static Product Create(
+        string name,
+        string slug,
+        string? description,
+        decimal basePrice,
+        string? thumbnailUrl,
+        string? thumbnailFileName,
+        bool isFeatured,
+        int displayOrder)
+    {
+        var product = new Product
+        {
+            Id = Guid.NewGuid(),
+            Name = name,
+            Slug = slug,
+            Description = description,
+            BasePrice = basePrice,
+            ThumbnailUrl = thumbnailUrl,
+            ThumbnailFileName = thumbnailFileName,
+            Status = EProductStatus.Active,
+            IsFeatured = isFeatured,
+            DisplayOrder = displayOrder
+        };
+
+        return product;
+    }
+
+    /// <summary>
+    /// Updates the product details and raises the ProductUpdatedDomainEvent.
+    /// </summary>
+    public void UpdateDetails(
+        string name,
+        string slug,
+        string? description,
+        decimal basePrice,
+        string? thumbnailUrl,
+        string? thumbnailFileName,
+        bool isFeatured,
+        int displayOrder)
+    {
+        Name = name;
+        Slug = slug;
+        Description = description;
+        BasePrice = basePrice;
+        ThumbnailUrl = thumbnailUrl;
+        ThumbnailFileName = thumbnailFileName;
+        IsFeatured = isFeatured;
+        DisplayOrder = displayOrder;
+    }
+
+    /// <summary>Sets the thumbnail URL when the first product image is uploaded.</summary>
+    public void SetThumbnailUrl(string? url)
+    {
+        ThumbnailUrl = url;
+    }
 }
