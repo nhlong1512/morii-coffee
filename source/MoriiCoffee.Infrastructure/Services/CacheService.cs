@@ -27,32 +27,54 @@ public class CacheService : ICacheService
     {
         _logger.LogInformation("BEGIN: GetDataAsync<{DataType}>(key: {KeyName})", typeof(T).Name, key);
 
-        string? value = await _distributedCache.GetStringAsync(key);
-        if (string.IsNullOrEmpty(value))
+        try
         {
-            _logger.LogInformation("END: GetDataAsync<{DataType}> cache miss", typeof(T).Name);
+            string? value = await _distributedCache.GetStringAsync(key);
+            if (string.IsNullOrEmpty(value))
+            {
+                _logger.LogInformation("END: GetDataAsync<{DataType}> cache miss", typeof(T).Name);
+                return default;
+            }
+
+            T? data = _serializeService.Deserialize<T>(value);
+            _logger.LogInformation("END: GetDataAsync<{DataType}> cache hit", typeof(T).Name);
+            return data;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "[CacheService] GetDataAsync failed for key {KeyName}; falling back to default",
+                key);
             return default;
         }
-
-        T? data = _serializeService.Deserialize<T>(value);
-        _logger.LogInformation("END: GetDataAsync<{DataType}> cache hit", typeof(T).Name);
-        return data;
     }
 
     public async Task<bool> SetDataAsync<T>(string key, T value, TimeSpan? expirationTime = null)
     {
         _logger.LogInformation("BEGIN: SetDataAsync<{DataType}>(key: {KeyName})", typeof(T).Name, key);
 
-        var options = new DistributedCacheEntryOptions();
-        if (expirationTime.HasValue)
+        try
         {
-            options.AbsoluteExpirationRelativeToNow = expirationTime.Value;
+            var options = new DistributedCacheEntryOptions();
+            if (expirationTime.HasValue)
+            {
+                options.AbsoluteExpirationRelativeToNow = expirationTime.Value;
+            }
+
+            await _distributedCache.SetStringAsync(key, _serializeService.Serialize(value), options);
+
+            _logger.LogInformation("END: SetDataAsync<{DataType}>", typeof(T).Name);
+            return true;
         }
-
-        await _distributedCache.SetStringAsync(key, _serializeService.Serialize(value), options);
-
-        _logger.LogInformation("END: SetDataAsync<{DataType}>", typeof(T).Name);
-        return true;
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "[CacheService] SetDataAsync failed for key {KeyName}; skipping cache write",
+                key);
+            return false;
+        }
     }
 
     public async Task<bool> RemoveDataAsync(string key)
