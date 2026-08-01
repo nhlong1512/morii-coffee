@@ -33,6 +33,7 @@ public class UnitOfWork : IUnitOfWork
     private ShippingMasterDataRepository? _shippingMasterData;
     private ShipmentRepository? _shipments;
     private ShipmentWebhookEventRepository? _shipmentWebhookEvents;
+    private OutboxMessageRepository? _outboxMessages;
 
     public UnitOfWork(ApplicationDbContext context)
     {
@@ -89,6 +90,9 @@ public class UnitOfWork : IUnitOfWork
 
     public IShipmentWebhookEventRepository ShipmentWebhookEvents =>
         _shipmentWebhookEvents ??= new ShipmentWebhookEventRepository(_context);
+
+    public IOutboxMessageRepository OutboxMessages =>
+        _outboxMessages ??= new OutboxMessageRepository(_context);
 
     public async Task<int> CommitAsync() =>
         await _context.SaveChangesAsync();

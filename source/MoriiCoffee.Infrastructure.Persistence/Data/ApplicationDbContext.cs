@@ -18,6 +18,7 @@ using MoriiCoffee.Domain.Aggregates.StoreAggregate;
 using MoriiCoffee.Domain.Aggregates.StoreAggregate.Entities;
 using MoriiCoffee.Domain.Aggregates.ShippingAggregate;
 using MoriiCoffee.Domain.Aggregates.WishlistAggregate;
+using MoriiCoffee.Domain.SeedWork.Outbox;
 
 namespace MoriiCoffee.Infrastructure.Persistence.Data;
 
@@ -105,6 +106,13 @@ public class ApplicationDbContext : IdentityDbContext<User, Role, Guid>
 
     /// <summary>Opening hours records for each store (7 per store, one per day of week).</summary>
     public DbSet<StoreOpeningHours> StoreOpeningHours { get; set; }
+
+    #endregion
+
+    #region OutboxAggregate
+
+    /// <summary>Transactional outbox records for reliable event processing via Hangfire.</summary>
+    public DbSet<OutboxMessage> OutboxMessages { get; set; }
 
     #endregion
 
