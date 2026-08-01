@@ -1,5 +1,7 @@
+using Hangfire;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using MoriiCoffee.Application.BackgroundJobs;
 using MoriiCoffee.Application.SeedWork.Abstractions;
 using MoriiCoffee.Application.SeedWork.DTOs.Payment;
 using MoriiCoffee.Application.SeedWork.Helpers;
@@ -26,7 +28,7 @@ public class StripeCheckoutDraftService : IStripeCheckoutDraftService
     private readonly IOrderIdGenerator _orderIdGenerator;
     private readonly ICartService _cartService;
     private readonly ILogger<StripeCheckoutDraftService> _logger;
-    private readonly ShipmentLifecycleService? _shipmentLifecycleService;
+    private readonly IBackgroundJobClient _backgroundJobClient;
 
     public StripeCheckoutDraftService(
         ICacheService cacheService,
@@ -34,14 +36,14 @@ public class StripeCheckoutDraftService : IStripeCheckoutDraftService
         IOrderIdGenerator orderIdGenerator,
         ICartService cartService,
         ILogger<StripeCheckoutDraftService> logger,
-        ShipmentLifecycleService? shipmentLifecycleService = null)
+        IBackgroundJobClient backgroundJobClient)
     {
         _cacheService = cacheService;
         _unitOfWork = unitOfWork;
         _orderIdGenerator = orderIdGenerator;
         _cartService = cartService;
         _logger = logger;
-        _shipmentLifecycleService = shipmentLifecycleService;
+        _backgroundJobClient = backgroundJobClient ?? throw new ArgumentNullException(nameof(backgroundJobClient));
     }
 
     public async Task StoreAsync(StripeCheckoutDraftCacheDto draft)
@@ -175,11 +177,10 @@ public class StripeCheckoutDraftService : IStripeCheckoutDraftService
                 };
             });
 
-            if (draft.DeliveryMethod == EDeliveryMethod.GHN_DELIVERY && _shipmentLifecycleService is not null)
+            if (draft.DeliveryMethod == EDeliveryMethod.GHN_DELIVERY)
             {
-                var createdOrder = await _unitOfWork.Orders.GetByIdWithItemsAsync(result!.OrderId);
-                if (createdOrder is not null)
-                    await _shipmentLifecycleService.TryCreateForOrderAsync(createdOrder, cancellationToken);
+                _backgroundJobClient.Enqueue<CreateGhnShipmentJob>(
+                    j => j.ExecuteAsync(result!.OrderId, CancellationToken.None));
             }
 
             await CleanupAfterSuccessAsync(draft);
